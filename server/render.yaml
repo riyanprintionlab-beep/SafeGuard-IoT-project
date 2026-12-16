@@ -1,0 +1,16 @@
+# Render blueprint (optional). Note: the free tier has an ephemeral disk, so the SQLite database
+# is reset on each deploy/restart. Use PythonAnywhere (persistent disk) or add a Render disk.
+services:
+  - type: web
+    name: safeguard-iot
+    runtime: python
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --workers 2 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEVICE_KEY
+        sync: false

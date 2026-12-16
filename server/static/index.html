@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafeGuard IoT - Cloud Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#10141a;color:#e6e9ee;margin:0;padding:0}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#161c25;border-bottom:1px solid #263040}
+header h1{font-size:1.1rem;margin:0;flex:1}
+main{padding:12px;max-width:980px;margin:0 auto}
+h2{font-size:1.05rem;margin:0 0 8px;color:#9fb0c3}
+.center{max-width:340px;margin:12vh auto;padding:20px;background:#1a212b;border-radius:12px}
+.center input{width:100%;margin:6px 0 10px}
+input,select{background:#0e1218;color:#fff;border:1px solid #334;border-radius:6px;padding:7px;font-size:.95rem}
+input[type=number]{width:78px;padding:4px}
+input[type=checkbox]{width:auto}
+button{background:#2b6cff;color:#fff;border:0;border-radius:6px;padding:8px 12px;margin:3px 3px 0 0;cursor:pointer}
+button.red{background:#d33}button.grey{background:#3a4658}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+nav button{background:#232c39}nav button.on{background:#2b6cff}
+.banner{padding:10px;border-radius:8px;margin:8px 0;font-weight:600}
+.ok{background:#12351f;color:#7ee2a0}.warn{background:#4a3b0c;color:#ffd166}.bad{background:#4a1414;color:#ff8080}
+.card{background:#1a212b;border-radius:10px;padding:12px;margin:10px 0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid #263040}
+th{color:#7d8da0;font-weight:500;font-size:.8rem}
+.tag{padding:2px 9px;border-radius:10px;font-size:.8rem}
+.big{font-size:1.15rem}
+.n0{color:#fff}.n1{color:#ffd166}.n2{color:#ff5c5c}
+small{color:#7d8da0}
+.pill{padding:3px 10px;border-radius:12px;font-size:.8rem;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px}
+canvas{width:100%;background:#0e1218;border-radius:8px}
+.dim{opacity:.45}
+code{background:#0e1218;padding:2px 6px;border-radius:4px;word-break:break-all}
+[hidden]{display:none!important}
+</style></head><body>
+
+<div id="login" class="center">
+  <h2>SafeGuard IoT</h2>
+  <label>Username<input id="lu" autocomplete="username"></label>
+  <label>Password<input id="lp" type="password" autocomplete="current-password"></label>
+  <button onclick="doLogin()" style="width:100%">Sign in</button>
+  <p id="lerr" style="color:#ff8080;min-height:1.2em"></p>
+</div>
+
+<div id="app" hidden>
+<header>
+  <h1>SafeGuard IoT</h1>
+  <select id="devsel" onchange="pickDevice(this.value)"></select>
+  <span id="online" class="pill warn">...</span>
+  <span><small id="who"></small></span>
+  <button class="grey" onclick="chgPw()">Password</button>
+  <button class="grey" onclick="logout()">Sign out</button>
+</header>
+<main>
+<nav id="tabs">
+  <button data-t="dash" class="on" onclick="tab('dash')">Dashboard</button>
+  <button data-t="hist" onclick="tab('hist')">History</button>
+  <button data-t="evt" onclick="tab('evt')">Events</button>
+  <button data-t="set" class="adm" onclick="tab('set')">Settings</button>
+  <button data-t="adm" class="adm" onclick="tab('adm')">Admin</button>
+</nav>
+
+<section id="p_dash">
+  <div id="banner" class="banner warn">Loading...</div>
+  <div class="card row" style="flex-wrap:wrap">
+    <label><input type="checkbox" id="lnk" onchange="setLink(this.checked)"> <b>Link voltage + current</b> <small>(Channel 1 / 2 with wattage)</small></label>
+    <label><small>Min/max window </small><select id="win" onchange="refreshDash()">
+      <option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select></label>
+  </div>
+  <div id="mods"></div>
+  <div class="card adm" id="ctl"><h2>Remote control</h2>
+    <button onclick="cmd('reset')">Reset all</button>
+    <button class="grey" onclick="cmd('clear_minmax')">Clear device min/max</button>
+    <button class="red" onclick="cmd('emergency')">Emergency</button>
+    <p><small id="cmsg">Commands are delivered the next time the device reports (every few seconds).</small></p></div>
+  <small>Numbers: white = normal, yellow = within 10% of a limit, red = at or over a limit.</small>
+</section>
+
+<section id="p_hist" hidden>
+  <div class="card"><div class="row" style="justify-content:flex-start;flex-wrap:wrap">
+    <select id="hm" onchange="refreshHist()">
+      <option value="v1">Voltage 1 (V)</option><option value="v2">Voltage 2 (V)</option>
+      <option value="i1">Current 1 (A)</option><option value="i2">Current 2 (A)</option>
+      <option value="w1">Wattage 1 (W)</option><option value="w2">Wattage 2 (W)</option>
+      <option value="t1">Temperature 1 (&deg;C)</option><option value="t2">Temperature 2 (&deg;C)</option></select>
+    <select id="hr" onchange="refreshHist()">
+      <option value="1">1 hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select>
+  </div><canvas id="chart" width="900" height="320"></canvas><p><small id="hinfo"></small></p></div>
+</section>
+
+<section id="p_evt" hidden>
+  <div class="card"><h2>Event log</h2><div class="tw"><table id="evtab"></table></div></div>
+</section>
+
+<section id="p_set" hidden>
+  <div class="card"><h2>Device limits (pushed to the device)</h2>
+    <div id="setform"></div>
+    <button onclick="saveCfg()">Save and push to device</button>
+    <p><small id="smsg"></small></p></div>
+</section>
+
+<section id="p_adm" hidden>
+  <div class="card"><h2>Users</h2><div class="tw"><table id="usertab"></table></div>
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:8px">
+      <input id="nu" placeholder="username"><input id="np" type="password" placeholder="password (8+)">
+      <select id="nr"><option value="viewer">viewer</option><option value="admin">admin</option></select>
+      <button onclick="addUser()">Add user</button></div></div>
+  <div class="card"><h2>Devices</h2><div class="tw"><table id="devtab"></table></div>
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:8px">
+      <input id="nd" placeholder="device name"><button onclick="addDevice()">Register device</button></div>
+    <p id="newkey"></p></div>
+</section>
+</main></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TOKEN=sessionStorage.getItem('sgtok')||'',ROLE='',USER='',DEV=null,TAB='dash',SUM=null,LINK=false,BUILT=null,SETDEV=null;
+try{LINK=localStorage.getItem('sglink')=='1';}catch(e){}
+const tag=(t,c)=>`<span class="tag ${c}">${t}</span>`;
+const fmtT=ts=>new Date(ts*1000).toLocaleString();
+
+async function api(path,opt={}){
+  const h=Object.assign({},opt.headers||{});
+  if(TOKEN)h['Authorization']='Bearer '+TOKEN;
+  let body;
+  if(opt.body!==undefined){h['Content-Type']='application/json';body=JSON.stringify(opt.body);}
+  const r=await fetch(path,Object.assign({},opt,{headers:h,body}));
+  let data=null;try{data=await r.json();}catch(e){}
+  if(r.status==401&&TOKEN){logout();throw new Error('session expired');}
+  if(!r.ok)throw new Error((data&&data.error)||('HTTP '+r.status));
+  return data;
+}
+
+// ---------------------------------------------------------------- login
+async function doLogin(){
+  $('lerr').textContent='';
+  try{
+    const d=await api('/api/auth/login',{method:'POST',body:{username:$('lu').value,password:$('lp').value}});
+    TOKEN=d.token;ROLE=d.role;USER=d.username;sessionStorage.setItem('sgtok',TOKEN);$('lp').value='';start();
+  }catch(e){$('lerr').textContent=e.message;}
+}
+function logout(){TOKEN='';sessionStorage.removeItem('sgtok');$('app').hidden=true;$('login').hidden=false;}
+async function chgPw(){
+  const o=prompt('Current password:');if(!o)return;const n=prompt('New password (at least 8 characters):');if(!n)return;
+  try{await api('/api/auth/password',{method:'POST',body:{old:o,new:n}});alert('Password changed');}catch(e){alert(e.message);}
+}
+$('lp').addEventListener('keydown',e=>{if(e.key=='Enter')doLogin();});
+
+async function start(){
+  try{const me=await api('/api/auth/me');ROLE=me.role;USER=me.username;}catch(e){return logout();}
+  $('login').hidden=true;$('app').hidden=false;
+  $('who').textContent=USER+' ('+ROLE+')';
+  document.querySelectorAll('.adm').forEach(e=>e.hidden=ROLE!='admin');
+  $('lnk').checked=LINK;
+  await loadDevices();tab('dash');
+}
+
+// ---------------------------------------------------------------- devices / tabs
+async function loadDevices(){
+  const list=await api('/api/devices');
+  $('devsel').innerHTML=list.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+  if(list.length){if(!list.find(d=>d.id==DEV))DEV=list[0].id;$('devsel').value=DEV;}else DEV=null;
+}
+function pickDevice(id){DEV=+id;BUILT=null;SETDEV=null;tab(TAB);}
+function tab(t){
+  TAB=t;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
+  ['dash','hist','evt','set','adm'].forEach(x=>$('p_'+x).hidden=x!=t);
+  tick();
+}
+async function tick(){
+  try{
+    if(TAB=='dash')await refreshDash();
+    else if(TAB=='hist')await refreshHist();
+    else if(TAB=='evt')await refreshEvents();
+    else if(TAB=='set')await buildSettings();
+    else if(TAB=='adm')await loadAdmin();
+  }catch(e){if(TOKEN){$('banner').className='banner warn';$('banner').textContent=e.message;}}
+}
+setInterval(()=>{if(TOKEN&&TAB!='set'&&TAB!='adm')tick();},3000);
+
+// ---------------------------------------------------------------- colours (same rules as the device page)
+function cls(kind,k,val,c){
+  if(val===null||val===undefined||!c)return 0;
+  const W=0.10;
+  if(kind=='v'){if(c['v'+k+'en']===0)return 0;const uv=c['v'+k+'uv'],ov=c['v'+k+'ov'];
+    if(uv==null||ov==null)return 0;if(val<=uv||val>=ov)return 2;if(val<=uv*(1+W)||val>=ov*(1-W))return 1;return 0;}
+  if(kind=='i'){if(c['i'+k+'en']===0)return 0;const oc=c['i'+k+'oc'];
+    if(oc==null)return 0;if(val>=oc)return 2;if(val>=oc*(1-W))return 1;return 0;}
+  if(kind=='w'){const l=c['w'+k+'lim'];if(!l)return 0;if(val>=l)return 2;if(val>=l*(1-W))return 1;return 0;}
+  if(kind=='t'){if(c['t'+k+'en']===0)return 0;const hi=c['t'+k+'hi'];
+    if(hi==null)return 0;if(val>=hi)return 2;if(val>=hi-W*Math.abs(hi))return 1;return 0;}
+  return 0;
+}
+function setv(id,val,c,dec,u,big){const e=$(id);if(!e)return;
+  e.textContent=(val===null||val===undefined)?'--':val.toFixed(dec)+u;e.className=(big?'big ':'')+'n'+c;}
+function stag(id,h){const e=$(id);if(e)e.innerHTML=h;}
+const byClass=c=>c==2?tag('AT LIMIT','bad'):c==1?tag('NEAR LIMIT','warn'):tag('OK','ok');
+
+// ---------------------------------------------------------------- dashboard
+const hdr='<tr><th></th><th>Now</th><th>Min</th><th>Max</th><th>State</th></tr>';
+const mrow=(m,label)=>`<tr><td>${label}</td><td><b class="big n0" id="${m}x">--</b></td><td><span class="n0" id="${m}n">--</span></td><td><span class="n0" id="${m}m">--</span></td><td><span id="${m}s"></span></td></tr>`;
+const mcard=(title,rows)=>`<div class="card"><h2>${title}</h2><div class="tw"><table>${hdr}${rows}</table></div></div>`;
+
+function buildDash(){
+  let h='';
+  if(!LINK){
+    h+=mcard('Voltage',mrow('v1','V1 (V)')+mrow('v2','V2 (V)'));
+    h+=mcard('Current',mrow('i1','I1 (A)')+mrow('i2','I2 (A)'));
+  }else{
+    [1,2].forEach(k=>{h+=mcard('Channel '+k,mrow('v'+k,'Voltage (V)')+mrow('i'+k,'Current (A)')+mrow('w'+k,'Wattage (W)'));});
+  }
+  h+=mcard('Temperature',mrow('t1','T1 (&deg;C)')+mrow('t2','T2 (&deg;C)'));
+  h+=`<div class="card"><h2>Door sensors</h2><div class="tw"><table><tr><th>Ch</th><th>State</th></tr>`+
+     [1,2,3].map(n=>`<tr><td>${n}</td><td><span id="dr${n}"></span></td></tr>`).join('')+`</table></div></div>`;
+  h+=`<div class="card"><h2>Fire detector</h2><div class="tw"><table><tr><th>Signal</th><th>State</th></tr>
+     <tr><td><span id="irx">--</span></td><td><span id="irs"></span></td></tr></table></div></div>`;
+  $('mods').innerHTML=h;BUILT=DEV+':'+LINK;
+}
+function setLink(on){LINK=on;try{localStorage.setItem('sglink',on?'1':'0');}catch(e){}BUILT=null;refreshDash();}
+
+async function refreshDash(){
+  if(!DEV){$('banner').className='banner warn';$('banner').textContent='No device registered yet (Admin tab).';return;}
+  SUM=await api(`/api/devices/${DEV}/summary?hours=${$('win').value}`);
+  if(BUILT!==DEV+':'+LINK)buildDash();
+  const L=SUM.latest,A=SUM.alarms||[],C=SUM.cfg.reported||{},on=SUM.device.online;
+  $('online').className='pill '+(on?'ok':'bad');$('online').textContent=on?'ONLINE':'OFFLINE';
+  const b=$('banner');
+  if(!L){b.className='banner warn';b.textContent='Waiting for the first report from the device...';}
+  else if(!on){b.className='banner bad';b.textContent='Device OFFLINE - last seen '+fmtT(SUM.device.last_seen)+' (values below are the last known)';}
+  else if(L.emergency){b.className='banner bad';b.textContent='EMERGENCY ('+['','button','fire detected','remote'][L.emergency]+')';}
+  else if(L.lockdown){b.className='banner warn';b.textContent='LOCKDOWN active on the device';}
+  else if(A.length){b.className='banner bad';b.textContent='ALARMS: '+A.join(', ');}
+  else{b.className='banner ok';b.textContent='All normal';}
+  $('mods').classList.toggle('dim',!on);
+  ['v1','v2','i1','i2','w1','w2','t1','t2'].forEach(m=>{
+    const kind=m[0],k=+m[1]-1,dec={v:2,i:3,w:2,t:1}[kind],u={v:' V',i:' A',w:' W',t:' \u00b0C'}[kind];
+    const cur=L?L[m]:null,a=SUM.agg[m];
+    setv(m+'x',cur,cls(kind,k,cur,C),dec,u,1);
+    setv(m+'n',a.min,cls(kind,k,a.min,C),dec,u,0);
+    setv(m+'m',a.max,cls(kind,k,a.max,C),dec,u,0);
+    let st=byClass(cls(kind,k,cur,C));
+    const n=k+1;
+    if(kind=='v'&&A.includes('V'+n+'_UNDER'))st=tag('UNDER','bad');
+    if(kind=='v'&&A.includes('V'+n+'_OVER'))st=tag('OVER','bad');
+    if(kind=='i'&&A.includes('I'+n+'_OC'))st=tag('OVERCURRENT','bad');
+    if(kind=='t'&&A.includes('T'+n+'_SENSOR'))st=tag('SENSOR','bad');
+    if(kind=='t'&&A.includes('T'+n+'_HOT'))st=tag('TOO HOT','bad');
+    stag(m+'s',st);
+  });
+  [1,2,3].forEach(n=>{stag('dr'+n,!L?'':A.includes('DOOR'+n)?tag('ALARM','bad'):L['door'+n]?tag('OPEN','warn'):tag('CLOSED','ok'));});
+  if(L){const e=$('irx');if(e)e.textContent=L.ir_mv+' mV';stag('irs',A.includes('FIRE')?tag('FIRE','bad'):tag('OK','ok'));}
+}
+async function cmd(c){
+  if(!DEV)return;
+  if(c=='emergency'&&!confirm('Trigger the emergency state on the device?'))return;
+  try{await api(`/api/devices/${DEV}/commands`,{method:'POST',body:{cmd:c}});$('cmsg').textContent="Command '"+c+"' queued - waiting for the device.";}
+  catch(e){$('cmsg').textContent=e.message;}
+}
+
+// ---------------------------------------------------------------- history chart
+async function refreshHist(){
+  if(!DEV)return;
+  const m=$('hm').value,hr=$('hr').value;
+  const d=await api(`/api/devices/${DEV}/history?metric=${m}&hours=${hr}`);
+  drawChart(d.points,$('hm').selectedOptions[0].text);
+  $('hinfo').textContent=d.points.length+' points (averaged into time buckets)';
+}
+function drawChart(pts,label){
+  const cv=$('chart'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);ctx.font='13px sans-serif';ctx.fillStyle='#9fb0c3';ctx.strokeStyle='#263040';
+  ctx.fillText(label,56,16);
+  if(pts.length<1){ctx.fillText('no data in this period',W/2-60,H/2);return;}
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  if(y0==y1){y0-=1;y1+=1;}const pad=(y1-y0)*0.1;y0-=pad;y1+=pad;
+  const L=56,R=12,T=24,B=26;
+  const sx=x=>L+(x-x0)/((x1-x0)||1)*(W-L-R),sy=y=>T+(1-(y-y0)/(y1-y0))*(H-T-B);
+  for(let i=0;i<=4;i++){const y=y0+(y1-y0)*i/4,py=sy(y);
+    ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(W-R,py);ctx.stroke();ctx.fillText(y.toFixed(2),4,py+4);}
+  ctx.fillText(new Date(x0*1000).toLocaleTimeString(),L,H-6);
+  const te=new Date(x1*1000).toLocaleTimeString();ctx.fillText(te,W-R-ctx.measureText(te).width,H-6);
+  ctx.strokeStyle='#4da3ff';ctx.lineWidth=2;ctx.beginPath();
+  pts.forEach((p,i)=>{const X=sx(p[0]),Y=sy(p[1]);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});
+  ctx.stroke();ctx.lineWidth=1;
+  if(pts.length==1){ctx.fillStyle='#4da3ff';ctx.beginPath();ctx.arc(sx(pts[0][0]),sy(pts[0][1]),3,0,7);ctx.fill();}
+}
+
+// ---------------------------------------------------------------- events
+async function refreshEvents(){
+  if(!DEV)return;
+  const ev=await api(`/api/devices/${DEV}/events?limit=100`);
+  $('evtab').innerHTML='<tr><th>Time</th><th>Level</th><th>Message</th></tr>'+ev.map(e=>
+    `<tr><td>${fmtT(e.ts)}</td><td>${tag(esc(e.level),e.level=='alarm'?'bad':'ok')}</td><td>${esc(e.message)}</td></tr>`).join('');
+}
+
+// ---------------------------------------------------------------- settings (admin)
+const num=(k,v,s)=>`<input data-k="${k}" type="number" step="${s}" value="${v??''}">`;
+const chk=(k,v)=>`<input data-k="${k}" type="checkbox" ${v!==0?'checked':''}>`;
+async function buildSettings(){
+  if(!DEV||SETDEV===DEV)return;
+  const s=await api(`/api/devices/${DEV}/summary?hours=1`);
+  const c=s.cfg.desired||s.cfg.reported||{};
+  let h='<div class="grid">';
+  [0,1].forEach(k=>{h+=`<div class="card"><b>Channel ${k+1}</b>
+    <div class="row"><span>Monitor V</span>${chk('v'+k+'en',c['v'+k+'en'])}</div>
+    <div class="row"><span>Under (V)</span>${num('v'+k+'uv',c['v'+k+'uv'],0.1)}</div>
+    <div class="row"><span>Over (V)</span>${num('v'+k+'ov',c['v'+k+'ov'],0.1)}</div>
+    <div class="row"><span>Monitor I</span>${chk('i'+k+'en',c['i'+k+'en'])}</div>
+    <div class="row"><span>Overcurrent (A)</span>${num('i'+k+'oc',c['i'+k+'oc'],0.05)}</div>
+    <div class="row"><span>Power limit (W, 0=off)</span>${num('w'+k+'lim',c['w'+k+'lim'],1)}</div>
+    <div class="row"><span>Monitor T</span>${chk('t'+k+'en',c['t'+k+'en'])}</div>
+    <div class="row"><span>High temp (&deg;C)</span>${num('t'+k+'hi',c['t'+k+'hi'],0.5)}</div></div>`;});
+  h+='<div class="card"><b>Doors &amp; fire</b>';
+  [0,1,2].forEach(k=>{h+=`<div class="row"><span>Door ${k+1} on</span>${chk('d'+k+'en',c['d'+k+'en'])}</div>
+    <div class="row"><span>Door ${k+1} trip (mV)</span>${num('d'+k+'trip',c['d'+k+'trip'],5)}</div>`;});
+  h+=`<div class="row"><span>Fire level (mV)</span>${num('ir',c['ir'],5)}</div></div></div>`;
+  $('setform').innerHTML=h;
+  $('smsg').textContent=s.cfg.version?`Server settings version ${s.cfg.version}.`:'Showing the values reported by the device.';
+  SETDEV=DEV;
+}
+async function saveCfg(){
+  const o={};
+  document.querySelectorAll('#setform [data-k]').forEach(e=>{
+    if(e.type=='checkbox')o[e.dataset.k]=e.checked?1:0;
+    else if(e.value!=='')o[e.dataset.k]=parseFloat(e.value);
+  });
+  try{const r=await api(`/api/devices/${DEV}/config`,{method:'PUT',body:o});
+    $('smsg').textContent='Saved as version '+r.version+' - the device applies it at its next report.';}
+  catch(e){$('smsg').textContent='Rejected: '+e.message;}
+}
+
+// ---------------------------------------------------------------- admin
+async function loadAdmin(){
+  const us=await api('/api/users');
+  $('usertab').innerHTML='<tr><th>User</th><th>Role</th><th></th></tr>'+us.map(u=>
+    `<tr><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${u.username==USER?'<small>(you)</small>':`<button class="red" onclick="delUser(${u.id})">Delete</button>`}</td></tr>`).join('');
+  const ds=await api('/api/devices');
+  $('devtab').innerHTML='<tr><th>Device</th><th>Status</th><th>Last seen</th><th></th></tr>'+ds.map(d=>
+    `<tr><td>${esc(d.name)}</td><td>${tag(d.online?'ONLINE':'OFFLINE',d.online?'ok':'bad')}</td><td>${d.last_seen?fmtT(d.last_seen):'never'}</td><td><button class="red" onclick="delDevice(${d.id})">Delete</button></td></tr>`).join('');
+}
+async function addUser(){
+  try{await api('/api/users',{method:'POST',body:{username:$('nu').value,password:$('np').value,role:$('nr').value}});
+    $('nu').value='';$('np').value='';loadAdmin();}catch(e){alert(e.message);}
+}
+async function delUser(id){if(!confirm('Delete this user?'))return;try{await api('/api/users/'+id,{method:'DELETE'});loadAdmin();}catch(e){alert(e.message);}}
+async function addDevice(){
+  try{const d=await api('/api/devices',{method:'POST',body:{name:$('nd').value}});
+    $('newkey').innerHTML='Device API key (copy it into the ESP32 config.h, shown once): <code>'+esc(d.api_key)+'</code>';
+    $('nd').value='';await loadDevices();loadAdmin();}catch(e){alert(e.message);}
+}
+async function delDevice(id){if(!confirm('Delete this device and ALL of its history?'))return;
+  try{await api('/api/devices/'+id,{method:'DELETE'});await loadDevices();loadAdmin();}catch(e){alert(e.message);}}
+
+if(TOKEN)start();
+</script></body></html>
