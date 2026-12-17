@@ -84,6 +84,4 @@ fill in Wi-Fi + cloud URL + device key, then Build / Upload. Wiring and calibrat
 * The device skips TLS certificate verification (`setInsecure`); pin the server certificate for production.
 * SQLite is used for simplicity; switch to PostgreSQL for many devices.
 * Possible extension: anomaly detection on the stored history (AI), e-mail / Telegram alerts, OTA firmware updates.
-
-## Marking criteria
-How each requirement of the assignment is met: [docs/MARKING_CHECKLIST.md](docs/MARKING_CHECKLIST.md).
+* 
