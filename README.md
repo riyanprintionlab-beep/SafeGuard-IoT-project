@@ -6,7 +6,6 @@ protects the equipment locally (LEDs, relay, buttons) and reports to a cloud ser
 in a database, logs alarms, and offers a web dashboard with **login and roles** (admin / viewer) where admins can
 change limits and send commands back to the device.
 
-ICT Lab - Final Semester Project.
 
 ## Features
 | Area | What it does |
