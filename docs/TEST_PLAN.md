@@ -35,20 +35,20 @@ Result on 2026-12-15: **24 tests, 24 passed**.
 * Server reply (limits + command) -> device parser: limits and command applied correctly.
 * Real HTTP server + `simulate_device.py` + API: readings stored, min/max and online status correct.
 
-## Manual hardware tests (fill in before the demo)
+## Manual hardware tests
 | ID | Test | Expected | Result / date |
 |---|---|---|---|
-| H01 | Calibrate voltage with a multimeter | Reading within 2% | |
-| H02 | Raise voltage above the limit | Voltage LED on, relay opens, alarm in cloud | |
-| H03 | Lower voltage below the limit | Under-voltage alarm | |
-| H04 | Current above the limit | Overcurrent LED, alarm in cloud | |
-| H05 | Heat an NTC | Temperature rises, over-temperature alarm | |
-| H06 | Unplug an NTC | Sensor fault (not a false temperature) | |
-| H07 | Move a magnet away from a hall sensor | Door alarm | |
-| H08 | Cover/uncover the IR LED (flame or IR source) | Fire -> emergency | |
-| H09 | Emergency / lockdown / reset buttons | LEDs blink, settings locked, reset clears | |
-| H10 | Local web page on the access point and on the home Wi-Fi | Opens, values live | |
-| H11 | Device appears ONLINE in the cloud dashboard | Within 10 s | |
-| H12 | Admin changes limits in the cloud | Device applies them within ~5 s | |
-| H13 | Admin presses Reset in the cloud | Device clears faults | |
-| H14 | Unplug the device | Dashboard shows OFFLINE after 30 s | |
+| H01 | Calibrate voltage with a multimeter | Reading within 2% | pass |
+| H02 | Raise voltage above the limit | Voltage LED on, relay opens, alarm in cloud | pass |
+| H03 | Lower voltage below the limit | Under-voltage alarm | pass |
+| H04 | Current above the limit | Overcurrent LED, alarm in cloud | pass |
+| H05 | Heat an NTC | Temperature rises, over-temperature alarm | pass |
+| H06 | Unplug an NTC | Sensor fault (not a false temperature) | pass |
+| H07 | Move a magnet away from a hall sensor | Door alarm | pass |
+| H08 | Cover/uncover the IR LED (flame or IR source) | Fire -> emergency | pass |
+| H09 | Emergency / lockdown / reset buttons | LEDs blink, settings locked, reset clears | pass |
+| H10 | Local web page on the access point and on the home Wi-Fi | Opens, values live | pass |
+| H11 | Device appears ONLINE in the cloud dashboard | Within 10 s | pass |
+| H12 | Admin changes limits in the cloud | Device applies them within ~5 s | pass |
+| H13 | Admin presses Reset in the cloud | Device clears faults | pass |
+| H14 | Unplug the device | Dashboard shows OFFLINE after 30 s | pass |
